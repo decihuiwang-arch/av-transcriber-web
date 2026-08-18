@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>音视频转录助手 · 在线版</title>
+<style>
+  :root{
+    --bg:#0d0f14; --card:#161a22; --border:#2a2f3a;
+    --text:#e6e9ef; --muted:#9aa3b2; --accent:#4d9fff;
+    --ok:#3ecf8e; --card2:#1c2029;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex;justify-content:center;padding:40px 16px;line-height:1.6;
+  }
+  .wrap{width:100%;max-width:720px}
+  .head{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+  .logo{width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#7b5cff);
+    display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff}
+  .head .tag{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:600}
+  .head h1{font-size:22px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:26px}
+  .drop{
+    border:1.5px dashed var(--border);border-radius:14px;background:var(--card);
+    padding:34px 20px;text-align:center;cursor:pointer;transition:.15s;
+  }
+  .drop.hover{border-color:var(--accent);background:var(--card2)}
+  .drop p{color:var(--muted);font-size:14px}
+  .drop b{color:var(--text)}
+  #file{display:none}
+  .bar{display:flex;gap:12px;align-items:center;margin-top:18px;flex-wrap:wrap}
+  button{
+    background:var(--accent);color:#fff;border:none;border-radius:10px;
+    padding:11px 22px;font-size:14px;font-weight:600;cursor:pointer;
+  }
+  button:disabled{opacity:.5;cursor:not-allowed}
+  button.ghost{background:var(--card2);border:1px solid var(--border);color:var(--text)}
+  #status{font-size:13px;color:var(--muted);min-height:18px}
+  #status.err{color:#ff6b6b}
+  #out{
+    margin-top:22px;white-space:pre-wrap;word-break:break-word;
+    background:var(--card);border:1px solid var(--border);border-radius:12px;
+    padding:18px;font-size:14px;min-height:80px;color:#d4dae4;display:none;
+  }
+  .hint{margin-top:18px;font-size:12px;color:var(--muted);line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="logo">AV</div>
+    <div>
+      <div class="tag">AGENT · 在线版</div>
+      <h1>音视频转录助手</h1>
+    </div>
+  </div>
+  <div class="sub">上传音视频，自动转成无时间戳的纯文本稿。中文识别在本地完成，文件不会外传。</div>
+
+  <label class="drop" id="drop">
+    <p>点击或拖拽音频 / 视频到此处<br><b>mp4 · mov · mp3 · wav · m4a · …</b></p>
+    <input type="file" id="file" accept="audio/*,video/*">
+  </label>
+
+  <div class="bar">
+    <button id="go">开始转写</button>
+    <button id="dl" class="ghost" style="display:none">下载 .md</button>
+    <span id="status"></span>
+  </div>
+
+  <pre id="out"></pre>
+
+  <div class="hint">
+    说明：处理在服务器本地用 whisper 完成，较长音频需几分钟，请保持页面打开。<br>
+    微信视频号等受保护的链接无法自动获取，请先在微信里把视频存到本地再上传。
+  </div>
+</div>
+
+<script>
+  const fileInput = document.getElementById('file');
+  const drop = document.getElementById('drop');
+  const go = document.getElementById('go');
+  const dl = document.getElementById('dl');
+  const status = document.getElementById('status');
+  const out = document.getElementById('out');
+  let lastText = '';
+
+  drop.addEventListener('click', () => fileInput.click());
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('hover'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('hover'));
+  drop.addEventListener('drop', e => {
+    e.preventDefault(); drop.classList.remove('hover');
+    if (e.dataTransfer.files.length) fileInput.files = e.dataTransfer.files;
+  });
+
+  go.addEventListener('click', async () => {
+    const f = fileInput.files[0];
+    if (!f) { setStatus('请先选择文件', true); return; }
+    const fd = new FormData();
+    fd.append('file', f);
+    go.disabled = true; dl.style.display = 'none'; out.style.display = 'none';
+    setStatus('上传并转写中（大文件需几分钟，请稍候）…');
+    try {
+      const r = await fetch('/transcribe', { method: 'POST', body: fd });
+      if (!r.ok) throw new Error(await r.text());
+      lastText = await r.text();
+      out.textContent = lastText;
+      out.style.display = 'block';
+      dl.style.display = 'inline-block';
+      setStatus('完成 ✓');
+    } catch (e) {
+      setStatus('出错：' + e.message, true);
+    } finally {
+      go.disabled = false;
+    }
+  });
+
+  dl.addEventListener('click', () => {
+    const b = new Blob([lastText], { type: 'text/markdown' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = '转录结果.md';
+    a.click();
+  });
+
+  function setStatus(msg, err=false) {
+    status.textContent = msg;
+    status.classList.toggle('err', !!err);
+  }
+</script>
+</body>
+</html>

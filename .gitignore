@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# 运行时上传/临时文件
+uploads/
+*.wav
+*.mp4
+*.txt
+
+# 系统
+.DS_Store
